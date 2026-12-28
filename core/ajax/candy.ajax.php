@@ -35,6 +35,9 @@ try {
       }
     }
     $eqLogic = candy::byId($id);
+    if (!is_object($eqLogic)) {
+      throw new Exception(__('Equipement introuvable', __FILE__));
+    }
     $eqLogic->apiKey();
     ajax::success();
   }
@@ -42,6 +45,6 @@ try {
   throw new Exception(__('Aucune methode correspondante à : ', __FILE__) . init('action'));
   /*     * *********Catch exeption*************** */
 } catch (Exception $e) {
-  ajax::error(displayExeption($e), $e->getCode());
+  ajax::error(displayException($e), $e->getCode());
 }
 ?>

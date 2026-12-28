@@ -83,7 +83,14 @@ class candy extends eqLogic {
 		if ($result != '') {
 			log::add('candy', 'debug', 'content find');
 			$array = json_decode($result,true);
-			foreach ($array[array_key_first($array)] as $key => $value) {
+			if (!is_array($array) || count($array) == 0 || !is_array(reset($array))) {
+				log::add('candy', 'debug', 'invalid status');
+				return;
+			}
+			foreach (reset($array) as $key => $value) {
+				if (is_array($value)) {
+					$value = json_encode($value);
+				}
 				log::add('candy', 'debug', 'info : ' . $key . ' ' . $value);
 				$this->checkCmd($key);
 				$this->checkAndUpdateCmd($key, $value);
@@ -106,9 +113,17 @@ class candy extends eqLogic {
 		}
 	}
 
+	/**
+	 * Protège un argument de ligne de commande.
+	 * escapeshellarg() n'est pas utilisé car, selon la locale du serveur, il supprime les caractères accentués.
+	 */
+	public static function shellArg($_value) {
+		return "'" . str_replace(array("\0", "'"), array('', "'\\''"), (string) $_value) . "'";
+	}
+
 	public function sendCommand($_key) {
 			log::add('candy', 'debug', 'sendCommand');
-			exec('ping -c 1 ' . $this->getConfiguration('ip'), $output, $return_var);
+			exec('ping -c 1 ' . self::shellArg($this->getConfiguration('ip')), $output, $return_var);
 			log::add('candy', 'debug', 'ping result : ' . $return_var);
 			if ($return_var != 0) {
 				$this->checkAndUpdateCmd('online', 0);
@@ -117,34 +132,17 @@ class candy extends eqLogic {
 			} else {
 				$this->checkAndUpdateCmd('online', 1);
 				if (in_array($_key, array("key", "status", "stats")))  {
-					$cmd = 'python3 ' . realpath(dirname(__FILE__) . '/../../resources') . '/candy.py ' . $this->getConfiguration('ip') . ' ' . trim($this->getConfiguration('key', '0000')) . ' ' . $_key . ' 2> /dev/null';
+					$cmd = 'python3 ' . realpath(dirname(__FILE__) . '/../../resources') . '/candy.py ' . self::shellArg($this->getConfiguration('ip')) . ' ' . self::shellArg(trim($this->getConfiguration('key', '0000'))) . ' ' . self::shellArg($_key) . ' 2> /dev/null';
 				} else {
-					$cmd = 'python3 ' . realpath(dirname(__FILE__) . '/../../resources') . '/candyAct.py ' . $this->getConfiguration('ip') . ' ' . trim($this->getConfiguration('key', '0000')) . ' ' . $_key . ' 2> /dev/null';
+					$cmd = 'python3 ' . realpath(dirname(__FILE__) . '/../../resources') . '/candyAct.py ' . self::shellArg($this->getConfiguration('ip')) . ' ' . self::shellArg(trim($this->getConfiguration('key', '0000'))) . ' ' . self::shellArg($_key) . ' 2> /dev/null';
 				}
 				$result = shell_exec($cmd);
-				log::add('candy', 'debug', 'Cmd : ' . $cmd);
+				log::add('candy', 'debug', 'Cmd : ' . $_key);
 				log::add('candy', 'debug', 'Result : ' . $result);
 				return $result;
 			}
 	}
 
-	public function sendAction($_action) {
-			log::add('candy', 'debug', 'sendAction');
-			exec('ping -c 1 ' . $this->getConfiguration('ip'), $output, $return_var);
-			log::add('candy', 'debug', 'ping result : ' . $return_var);
-			if ($return_var != 0) {
-				$this->checkAndUpdateCmd('online', 0);
-				log::add('candy', 'debug', 'notOnline');
-				return '';
-			} else {
-				$this->checkAndUpdateCmd('online', 1);
-				$cmd = 'python3 ' . realpath(dirname(__FILE__) . '/../../resources') . '/candy.py ' . $this->getConfiguration('ip') . ' ' . trim($this->getConfiguration('key', '0000')) . ' ' . $_key . ' 2> /dev/null';
-				$result = utf8_encode(shell_exec($cmd));
-				log::add('candy', 'debug', 'Cmd : ' . $cmd);
-				log::add('candy', 'debug', 'Result : ' . $result);
-				return $result;
-			}
-	}
 }
 
 class candyCmd extends cmd {
@@ -155,7 +153,8 @@ class candyCmd extends cmd {
 					$eqLogic->refresh();
 					return;
 				}
-				$eqLogic->sendCommand($_options['title']);
+				// les guillemets autour de la commande étaient nécessaires avec les anciennes versions du plugin
+				$eqLogic->sendCommand(trim($_options['title'], "\"' "));
 			}
 		}
 }
